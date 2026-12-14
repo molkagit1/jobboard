@@ -297,6 +297,26 @@ Les tests Postman sont regroupés dans la collection **Atelier Communication Syn
 | Chemin du contrôleur candidat | `/mic1/candidates/{id}` | **`/api/candidates/{id}`** | Chemin réel exposé par le microservice candidat |
 
 ---
+## 7. Atelier RabbitMQ – Communication asynchrone
+
+Lorsqu'un nouveau job est créé et sauvegardé dans MySQL, le microservice **job** publie un message texte
+dans la queue **`jobQueue`** de RabbitMQ. Le microservice **candidat** consomme ce message et affiche une
+notification dans sa console, **sans appel REST direct** entre les deux services.
+
+| Rôle      | Microservice | Classe                       | Description                                             |
+|-----------|--------------|------------------------------|---------------------------------------------------------|
+| Producer  | job          | `producer/JobProducer`       | Publie « Nouvelle offre disponible : <nom> » via `RabbitTemplate` |
+| —         | job          | `service/JobService.create()` | Sauvegarde le job en MySQL puis appelle `JobProducer`   |
+| Queue     | candidat     | `config/RabbitMQConfig`      | Déclare la queue durable `jobQueue`                     |
+| Consumer  | candidat     | `consumer/JobConsumer`       | `@RabbitListener(queues = "jobQueue")`, affiche la notification |
+
+**Prérequis :** Erlang/OTP 29.2 et RabbitMQ 4.4.1 (interface web : http://localhost:15672, `guest` / `guest`, port AMQP 5672).
+
+**Ordre de démarrage :** RabbitMQ → Eureka → candidat (déclare `jobQueue`) → job.
+
+**Tests réalisés :**
+1. **Scénario 1** : création d'un job via Swagger (`POST /api/jobs`) → message publié dans `jobQueue` → notification affichée dans la console de candidat.
+2. **Scénario 2** : candidat arrêté → création d'un job → message **en attente (Ready = 1)** dans `jobQueue` → redémarrage de candidat → message consommé et **supprimé de la queue (Ready = 0)**.
 
 ## 7. Auteurs
 
